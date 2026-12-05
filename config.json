@@ -1,1 +1,1 @@
-{"game_dir": "/data/SteamLibrary/steamapps/common/Terraria", "max_fps": 180}
+{"game_dir": "/data/SteamLibrary/steamapps/common/Terraria", "max_fps": 0, "motion_smoothing": true, "lighting_hz": 15, "gc_nursery": true, "graphics_backend": "gl-threaded"}

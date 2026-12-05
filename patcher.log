@@ -1,0 +1,17 @@
+=== STDOUT ===
+  [resolver] preloaded FNA: FNA, Version=26.3.0.0, Culture=neutral, PublicKeyToken=null
+Target FNA ref:       FNA, Version=26.3.0.0, Culture=neutral, PublicKeyToken=null
+Target XNA core ref:  <none>
+Target XNA gfx ref:   <none>
+Logic  FNA ref:       FNA, Version=26.3.0.0, Culture=neutral, PublicKeyToken=null
+FNA reference already matches; no fix needed.
+Patching Main.DoDraw...
+Patching Main.DoDraw lighting cadence...
+  LightTiles calls: 3, per-frame: 1
+  Per-frame LightTiles gated OK
+Patching Main.Update...
+Saving Terraria patch to /data/SteamLibrary/steamapps/common/Terraria/Terraria.exe.highfps
+Success! (Native Accumulator Mode)
+
+=== STDERR ===
+ERROR: ld.so: object '/home/yuruni/.local/share/Steam/steamrt32/gameoverlayrenderer.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.

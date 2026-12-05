@@ -69,6 +69,17 @@ public class HighFPSPatcher
             {
                 ModuleDefinition module = assembly.MainModule;
 
+                // An input that already references a logic assembly was patched
+                // before. Patching it again injects every hook a second time.
+                var priorPatch = module.AssemblyReferences.FirstOrDefault(
+                    r => r.Name == "HighFPSLogic" || r.Name == "GpuBatchLogic");
+                if (priorPatch != null)
+                {
+                    Console.WriteLine("Error: " + inputPath + " is already patched (it references " +
+                                      priorPatch.Name + "). Patch from an unmodified Terraria.exe.");
+                    return;
+                }
+
                 // Always load the logic DLL (HighFPSLogic.cs + optionally GpuBatcher.cs)
                 // InMemory=true releases the file handle so we can rewrite the DLL in place.
                 AssemblyDefinition logicAssembly = AssemblyDefinition.ReadAssembly(
@@ -172,6 +183,36 @@ public class HighFPSPatcher
                     foreach (var instr in doDrawMethod.Body.Instructions.ToList()) {
                         if (instr.OpCode == OpCodes.Ret)
                             il.InsertBefore(instr, il.Create(OpCodes.Call, postDrawMethod));
+                    }
+                }
+
+                // ── Lighting cadence: route DoDraw's per-frame LightTiles call through FPSManager ──
+                // DoDraw calls Lighting.LightTiles three times. Two are renderNow's forced
+                // double pass, fenced by `renderCount = 99` stores, and must keep running.
+                // The third runs one lighting stage per drawn frame; LightTilesGated takes
+                // its place. Same signature, so retargeting the call is the whole patch.
+                Console.WriteLine("Patching Main.DoDraw lighting cadence...");
+                MethodDefinition gatedLightDef = fpsManagerType.Methods.FirstOrDefault(m => m.Name == "LightTilesGated");
+                if (gatedLightDef == null)
+                {
+                    Console.WriteLine("  LightTilesGated not found in logic DLL, skipping");
+                }
+                else
+                {
+                    var lightCalls = doDrawMethod.Body.Instructions
+                        .Where(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference mr
+                                    && mr.Name == "LightTiles" && mr.DeclaringType.FullName == "Terraria.Lighting")
+                        .ToList();
+                    var perFrame = lightCalls.Where(c => !NearFieldStore(c, "renderCount", 6)).ToList();
+                    Console.WriteLine("  LightTiles calls: " + lightCalls.Count + ", per-frame: " + perFrame.Count);
+                    if (perFrame.Count == 1)
+                    {
+                        perFrame[0].Operand = module.ImportReference(gatedLightDef);
+                        Console.WriteLine("  Per-frame LightTiles gated OK");
+                    }
+                    else
+                    {
+                        Console.WriteLine("  Unexpected call layout; lighting cadence NOT patched");
                     }
                 }
 
@@ -316,6 +357,21 @@ public class HighFPSPatcher
             Console.WriteLine("Error during patching: " + e.Message);
             Console.WriteLine(e.StackTrace);
         }
+    }
+
+    // True if a `stsfld <fieldName>` sits within `window` instructions either side of `at`.
+    static bool NearFieldStore(Instruction at, string fieldName, int window)
+    {
+        Instruction back = at.Previous, fwd = at.Next;
+        for (int n = 0; n < window; n++)
+        {
+            foreach (var i in new[] { back, fwd })
+                if (i != null && i.OpCode == OpCodes.Stsfld && ((FieldReference)i.Operand).Name == fieldName)
+                    return true;
+            back = back?.Previous;
+            fwd  = fwd?.Next;
+        }
+        return false;
     }
 
     static void ListDrawCalls(string exePath)
